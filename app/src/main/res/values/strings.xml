@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">mobdev</string>
+    <string name="app_name">Lab1 Calculator</string>
+    <string name="error_text">Error</string>
 </resources>

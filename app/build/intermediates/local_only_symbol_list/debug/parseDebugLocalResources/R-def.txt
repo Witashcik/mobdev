@@ -1,0 +1,31 @@
+R_DEF: Internal format may change without notice
+local
+color md_theme_light_background
+color md_theme_light_onBackground
+color md_theme_light_onPrimary
+color md_theme_light_primary
+id btn0
+id btn1
+id btn2
+id btn3
+id btn4
+id btn5
+id btn6
+id btn7
+id btn8
+id btn9
+id btnBackspace
+id btnClear
+id btnDivide
+id btnDot
+id btnEquals
+id btnMinus
+id btnMultiply
+id btnPercent
+id btnPlus
+id btnSign
+id tvDisplay
+layout activity_main
+string app_name
+string error_text
+style Theme.Lab1Calculator
