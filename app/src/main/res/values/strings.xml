@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">mobdev</string>
+    <string name="title_activity_main">MainActivity</string>
+    <string name="channel_label">Channel</string>
+    <string name="channel_hint">Enter channel name</string>
+    <string name="load_messages">Load messages</string>
+    <string name="load_more">Load more</string>
+    <string name="message_input_hint">Message text</string>
+    <string name="send_message">Send</string>
 </resources>
