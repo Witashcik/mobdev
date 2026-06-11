@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.MobRazChatLab" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/md_theme_background</item>
+        <item name="android:navigationBarColor">@color/md_theme_background</item>
+        <item name="android:colorAccent">@color/md_theme_primary</item>
+    </style>
+</resources>
