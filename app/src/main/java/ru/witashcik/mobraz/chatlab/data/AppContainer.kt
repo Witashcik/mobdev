@@ -9,6 +9,8 @@ import ru.witashcik.mobraz.chatlab.data.api.AuthInterceptor
 import ru.witashcik.mobraz.chatlab.data.api.AuthTokenProvider
 import ru.witashcik.mobraz.chatlab.data.api.ChatApi
 import ru.witashcik.mobraz.chatlab.data.repository.ChatRepository
+import ru.witashcik.mobraz.chatlab.data.storage.CacheStorage
+import ru.witashcik.mobraz.chatlab.data.network.NetworkMonitor
 import ru.witashcik.mobraz.chatlab.data.storage.AuthStorage
 
 class AppContainer(context: Context) {
@@ -28,5 +30,8 @@ class AppContainer(context: Context) {
 
     private val api = retrofit.create(ChatApi::class.java)
 
-    val repository = ChatRepository(api, authStorage, tokenProvider)
+    val cacheStorage = CacheStorage(context.applicationContext)
+    private val networkMonitor = NetworkMonitor(context.applicationContext)
+
+    val repository = ChatRepository(api, authStorage, cacheStorage, tokenProvider, networkMonitor)
 }

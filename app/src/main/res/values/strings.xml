@@ -8,6 +8,7 @@
     <string name="login_error_wrong">Неверный логин / пароль</string>
     <string name="session_expired">Сессия истекла. Войдите заново</string>
     <string name="network_error">Не удалось выполнить запрос</string>
+    <string name="message_queued">Сообщение поставлено в очередь</string>
     <string name="empty_response">Сервер вернул пустой ответ</string>
     <string name="server_error_code">Ошибка сервера: %1$s</string>
     <string name="channels_title">Чаты</string>

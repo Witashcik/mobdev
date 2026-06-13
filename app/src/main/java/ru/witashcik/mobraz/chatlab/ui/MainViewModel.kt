@@ -30,6 +30,27 @@ class MainViewModel(
     init {
         viewModelScope.launch {
             restoreSession()
+            // observe network and sync when back online
+            launch {
+                repository.isOnline.collect { online ->
+                    if (online) {
+                        loadChannels(force = true)
+                        val username = _uiState.value.username
+                        if (username.isNotBlank()) {
+                            runCatching {
+                                val updated = repository.syncPendingTextMessages(username)
+                                _uiState.update { state ->
+                                    var byChat = state.messagesByChat
+                                    for ((chat, msgs) in updated) {
+                                        byChat = byChat + (chat to msgs)
+                                    }
+                                    state.copy(messagesByChat = byChat)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -86,10 +107,8 @@ class MainViewModel(
             val current = _uiState.value.messagesByChat[chat].orEmpty()
             val oldestId = current.mapNotNull { it.id?.toLongOrNull() }.minOrNull()?.toString()
             if (oldestId == null && current.isNotEmpty()) return@launch
-            runNetworkRequest(
-                before = { _uiState.update { it.copy(messagesLoading = true) } },
-                after = { _uiState.update { it.copy(messagesLoading = false) } }
-            ) {
+            _uiState.update { it.copy(messagesLoading = true) }
+            try {
                 val loaded = repository.messages(
                     chat = chat,
                     limit = ChatRepository.PAGE_SIZE,
@@ -103,6 +122,15 @@ class MainViewModel(
                         fullyLoadedChats = if (loaded.isEmpty()) state.fullyLoadedChats + chat else state.fullyLoadedChats
                     )
                 }
+            } catch (e: Exception) {
+                // on network error, try to load cached messages
+                val cached = repository.cachedMessages(chat)
+                val merged = mergeMessages(cached + current)
+                _uiState.update { state ->
+                    state.copy(messagesByChat = state.messagesByChat + (chat to merged))
+                }
+            } finally {
+                _uiState.update { it.copy(messagesLoading = false) }
             }
         }
     }
@@ -113,12 +141,20 @@ class MainViewModel(
         val chat = state.selectedChat ?: return
         if (cleanText.isBlank() || state.sendingMessage) return
         viewModelScope.launch {
-            runNetworkRequest(
-                before = { _uiState.update { it.copy(sendingMessage = true) } },
-                after = { _uiState.update { it.copy(sendingMessage = false) } }
-            ) {
-                val sent = repository.sendText(state.username, chat, cleanText)
+            _uiState.update { it.copy(sendingMessage = true) }
+            try {
+                val sent = if (repository.isOnline.value) {
+                    repository.sendText(state.username, chat, cleanText)
+                } else {
+                    val local = repository.queueText(state.username, chat, cleanText)
+                    _events.emit(UiEvent.ShowMessage(UiText.Resource(R.string.message_queued)))
+                    local
+                }
                 appendMessage(chat, sent)
+            } catch (e: Exception) {
+                _events.emit(UiEvent.ShowMessage(UiText.Resource(R.string.network_error)))
+            } finally {
+                _uiState.update { it.copy(sendingMessage = false) }
             }
         }
     }
@@ -160,30 +196,44 @@ class MainViewModel(
 
     private suspend fun loadChannels(force: Boolean) {
         if (!force && _uiState.value.channels.isNotEmpty()) return
-        runNetworkRequest(
-            before = { _uiState.update { it.copy(channelsLoading = true) } },
-            after = { _uiState.update { it.copy(channelsLoading = false) } }
-        ) {
-            val loaded = repository.channels()
-            _uiState.update { state ->
-                state.copy(channels = loaded)
+        _uiState.update { it.copy(channelsLoading = true) }
+        try {
+            if (repository.isOnline.value) {
+                val loaded = repository.channels()
+                _uiState.update { state -> state.copy(channels = loaded) }
+            } else {
+                val cached = repository.cachedChannels()
+                _uiState.update { state -> state.copy(channels = cached) }
             }
+        } catch (e: Exception) {
+            val cached = repository.cachedChannels()
+            _uiState.update { state -> state.copy(channels = cached) }
+        } finally {
+            _uiState.update { it.copy(channelsLoading = false) }
         }
     }
 
     private suspend fun loadMessagesIfNeeded(chat: String) {
         if (_uiState.value.messagesByChat.containsKey(chat)) return
-        runNetworkRequest(
-            before = { _uiState.update { it.copy(messagesLoading = true) } },
-            after = { _uiState.update { it.copy(messagesLoading = false) } }
-        ) {
-            val loaded = repository.messages(chat = chat, limit = ChatRepository.PAGE_SIZE, reverse = true)
-            _uiState.update { state ->
-                state.copy(
-                    messagesByChat = state.messagesByChat + (chat to loaded),
-                    fullyLoadedChats = if (loaded.size < ChatRepository.PAGE_SIZE) state.fullyLoadedChats + chat else state.fullyLoadedChats
-                )
+        _uiState.update { it.copy(messagesLoading = true) }
+        try {
+            if (repository.isOnline.value) {
+                val loaded = repository.messages(chat = chat, limit = ChatRepository.PAGE_SIZE, reverse = true)
+                _uiState.update { state ->
+                    state.copy(
+                        messagesByChat = state.messagesByChat + (chat to loaded),
+                        fullyLoadedChats = if (loaded.size < ChatRepository.PAGE_SIZE) state.fullyLoadedChats + chat else state.fullyLoadedChats
+                    )
+                }
+            } else {
+                val cached = repository.cachedMessages(chat)
+                _uiState.update { state -> state.copy(messagesByChat = state.messagesByChat + (chat to cached)) }
             }
+        } catch (e: Exception) {
+            val cached = repository.cachedMessages(chat)
+            _uiState.update { state -> state.copy(messagesByChat = state.messagesByChat + (chat to cached)) }
+        } finally {
+            _uiState.update { it.copy(messagesLoading = false) }
         }
     }
 
